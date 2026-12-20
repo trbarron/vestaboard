@@ -61,59 +61,14 @@ sudo cp vestaboard.logrotate /etc/logrotate.d/vestaboard
 
 ## Deployment (Raspberry Pi)
 
-The live board is driven by a Raspberry Pi Zero 2 W on the home network. The same Pi also runs CatFinder (the IMX500 camera cat classifier behind the cat work tracker).
+This project runs on **`pi2` (`raspberrypi2.local`)** under `/home/admin/Vestaboard` as a git checkout of `trbarron/vestaboard` (`main`). `config.py` (API keys) lives only on the Pi (mode `600`, git-ignored).
 
-| | |
-|---|---|
-| Hostname | `raspberrypi2.local` (last seen at `192.168.68.70`) |
-| User | `admin` (password not stored in this repo) |
-| OS | Raspberry Pi OS (Debian 12) |
-| Code | `/home/admin/Vestaboard` (CatFinder lives in `/home/admin/CatFinder`) |
-| Log | `/home/admin/Vestaboard/vestaboard.log` |
-
-There is a second Pi Zero 2 W on the network (Raspbian 10, seen at `192.168.68.55`). It is **not** the Vestaboard Pi, and it doesn't accept the same credentials.
-
-### Connecting
-
-```bash
-ssh admin@raspberrypi2.local
-```
-
-If `raspberrypi2.local` doesn't resolve (mDNS is flaky on this network), find the Pi by scanning for SSH, then connect by IP:
-
-```bash
-for i in $(seq 1 254); do (nc -z -G 1 192.168.68.$i 22 2>/dev/null && echo 192.168.68.$i) & done; wait
-```
-
-If the Pi doesn't answer at all, it has probably hung. Power-cycle it; cron restarts both services within a minute of boot.
-
-The hardware watchdog should make that rare: `/etc/systemd/system.conf.d/watchdog.conf` sets `RuntimeWatchdogSec=15`, so the Pi reboots itself if the kernel stops responding. (It was added after the Pi froze for 17 days in October 2026.) Check it with `systemctl show -p RuntimeWatchdogUSec`.
-
-### How it runs
-
-There is no systemd service. The `admin` crontab runs each project's monitor script every minute, and the script starts the Python process if it isn't running:
-
-```
-* * * * * cd /home/admin/CatFinder && /home/admin/CatFinder/monitor_script.sh
-* * * * * cd /home/admin/Vestaboard && /home/admin/Vestaboard/monitor_script.sh
-```
-
-Useful checks once connected:
-
-```bash
-pgrep -af "vestaboard.py|cat_finder.py"   # are both running?
-tail -f ~/Vestaboard/vestaboard.log         # latest board updates
-journalctl --list-boots                     # spot reboots or hangs
-vcgencmd get_throttled                      # 0x0 = no undervoltage/throttling
-```
+For current host details, IPs, watchdogs, monitoring, and full troubleshooting steps, see `~/docs/home-lab/pi2-catfinder-vestaboard.md` and `~/docs/home-lab/runbook.md`.
 
 ### Deploying changes
 
-The Pi's copy isn't a git checkout. Copy the changed files over, then kill the process so cron restarts it on the new code:
+Push to `main`, then pull on `pi2` and restart the process (cron restarts `vestaboard.py` within a minute):
 
 ```bash
-scp vestaboard.py admin@raspberrypi2.local:/home/admin/Vestaboard/
-ssh admin@raspberrypi2.local 'pkill -f "Vestaboard/vestaboard.py"'
+ssh pi2 'cd ~/Vestaboard && git pull --ff-only && pkill -f "Vestaboard/vestaboard.py"'
 ```
-
-`config.py` (API keys) exists only on the Pi and isn't committed.
