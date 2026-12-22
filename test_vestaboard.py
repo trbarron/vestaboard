@@ -130,5 +130,20 @@ class TestGetWorkTime(unittest.TestCase):
         self.assertEqual(self._work_time_for({"body": "not json"}), "Cats: Parse Error")
 
 
+class TestRunOnce(unittest.TestCase):
+    def test_skips_display_during_quiet_hours(self):
+        with mock.patch.object(vestaboard, "is_quiet_hours", return_value=True), \
+                mock.patch.object(vestaboard, "display_message") as mock_display:
+            self.assertFalse(vestaboard.run_once())
+            mock_display.assert_not_called()
+
+    def test_displays_message_outside_quiet_hours(self):
+        with mock.patch.object(vestaboard, "is_quiet_hours", return_value=False), \
+                mock.patch.object(vestaboard, "get_realtime_display", return_value="hello"), \
+                mock.patch.object(vestaboard, "display_message") as mock_display:
+            self.assertTrue(vestaboard.run_once())
+            mock_display.assert_called_once_with("hello")
+
+
 if __name__ == "__main__":
     unittest.main()

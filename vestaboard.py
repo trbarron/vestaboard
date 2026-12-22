@@ -1,3 +1,4 @@
+import argparse
 import calendar
 import re
 import requests
@@ -24,8 +25,7 @@ class RedactSecretsFilter(logging.Filter):
         record.args = None
         return True
 
-# Log to stderr only. monitor_script.sh redirects the process's output into
-# vestaboard.log, so a FileHandler here would write every line twice.
+# Log to stderr only; systemd/journald captures output directly.
 _handler = logging.StreamHandler()
 _handler.addFilter(RedactSecretsFilter())
 logging.basicConfig(
@@ -241,21 +241,42 @@ def is_quiet_hours():
     current_hour = datetime.now().hour
     return current_hour >= QUIET_HOURS_START or current_hour < QUIET_HOURS_END
 
-if __name__ == "__main__":
+def run_once():
+    """Run a single display update cycle, respecting quiet hours."""
+    if is_quiet_hours():
+        logger.info("Quiet hours - pausing updates")
+        return False
+    display_message(get_realtime_display())
+    return True
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Vestaboard cloud display updater")
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Run a single update cycle and exit (for systemd timers)",
+    )
+    args = parser.parse_args(argv)
+
+    if args.once:
+        run_once()
+        return
+
     logger.info("Starting Vestaboard display service")
 
     while True:
         try:
-            if is_quiet_hours():
-                logger.info("Quiet hours - pausing updates")
-                time.sleep(SLEEP_DURATION)
-            else:
-                display_message(get_realtime_display())
-                time.sleep(UPDATE_INTERVAL)
+            updated = run_once()
+            time.sleep(UPDATE_INTERVAL if updated else SLEEP_DURATION)
         except KeyboardInterrupt:
             logger.info("Shutting down Vestaboard display service")
             break
         except Exception as e:
             logger.error(f"Unexpected error in main loop: {e}")
             time.sleep(60)  # Wait a minute before retrying
+
+
+if __name__ == "__main__":
+    main()
 

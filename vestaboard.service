@@ -1,0 +1,16 @@
+# Install on trb-nuc:
+#   sudo install -m 644 /home/trb/Vestaboard/vestaboard.service /home/trb/Vestaboard/vestaboard.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now vestaboard.timer
+[Unit]
+Description=Vestaboard cloud display updater (single run)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=trb
+Group=trb
+WorkingDirectory=/home/trb/Vestaboard
+ExecStart=/usr/bin/python3 -u /home/trb/Vestaboard/vestaboard.py --once
+TimeoutStartSec=60

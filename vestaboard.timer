@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Vestaboard cloud display updater every 20 minutes
+
+[Timer]
+OnBootSec=1min
+OnCalendar=*:0/20
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

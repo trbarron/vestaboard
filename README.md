@@ -40,35 +40,37 @@ python -m unittest test_vestaboard
 
 **Manual Start**:
 ```bash
-python vestaboard.py
+python vestaboard.py          # continuous loop
+python vestaboard.py --once   # single update cycle
 ```
 
-**Automatic Monitoring** (using the included monitor script):
+**Automatic Scheduling (systemd timer)**:
+
+Install `vestaboard.service` and `vestaboard.timer` so systemd runs a single
+update every 20 minutes (`TimeoutStartSec=60` aborts any hung network call) and
+captures logs in `journald`:
+
 ```bash
-chmod +x monitor_script.sh
-./monitor_script.sh
+sudo install -m 644 vestaboard.service vestaboard.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now vestaboard.timer
 ```
 
-Add to crontab so it starts after a reboot and restarts if it dies or hangs (the script restarts the service if its log hasn't grown in 2 hours):
+Check logs with:
 ```bash
-* * * * * /path/to/monitor_script.sh
+journalctl -u vestaboard.service -n 50 --no-pager
 ```
 
-The script logs to stderr; `monitor_script.sh` appends that to `vestaboard.log`. To rotate the log, install the included logrotate config:
-```bash
-sudo cp vestaboard.logrotate /etc/logrotate.d/vestaboard
-```
+## Deployment (`trb-nuc`)
 
-## Deployment (Raspberry Pi)
+This project runs on **`trb-nuc`** under `/home/trb/Vestaboard` as a git checkout of `trbarron/vestaboard` (`main`). `config.py` (API keys) lives only on `trb-nuc` (mode `600`, git-ignored).
 
-This project runs on **`pi2` (`raspberrypi2.local`)** under `/home/admin/Vestaboard` as a git checkout of `trbarron/vestaboard` (`main`). `config.py` (API keys) lives only on the Pi (mode `600`, git-ignored).
-
-For current host details, IPs, watchdogs, monitoring, and full troubleshooting steps, see `~/docs/home-lab/pi2-catfinder-vestaboard.md` and `~/docs/home-lab/runbook.md`.
+For current host details, monitoring, and troubleshooting steps, see `~/docs/home-lab/trb-nuc.md`, `~/docs/home-lab/pi2-catfinder-vestaboard.md`, and `~/docs/home-lab/runbook.md`.
 
 ### Deploying changes
 
-Push to `main`, then pull on `pi2` and restart the process (cron restarts `vestaboard.py` within a minute):
+Push to `main`, then pull on `trb-nuc` and trigger a test run:
 
 ```bash
-ssh pi2 'cd ~/Vestaboard && git pull --ff-only && pkill -f "Vestaboard/vestaboard.py"'
+ssh nuc 'cd ~/Vestaboard && git pull --ff-only && sudo systemctl start vestaboard.service'
 ```
