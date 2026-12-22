@@ -221,11 +221,13 @@ def display_message(message):
         payload = json.dumps({'text': message})
         response = requests.post(VESTABOARD_URL, data=payload, headers=HEADERS, timeout=10)
         response.raise_for_status()
-        logger.info(f"Successfully displayed message on Vestaboard")
+        logger.info("Successfully displayed message on Vestaboard")
+        return True
     except requests.RequestException as e:
         logger.error(f"Failed to display message on Vestaboard: {e}")
     except Exception as e:
         logger.error(f"Unexpected error displaying message: {e}")
+    return False
 
 def get_realtime_display():
     """Build the complete display message"""
@@ -242,12 +244,11 @@ def is_quiet_hours():
     return current_hour >= QUIET_HOURS_START or current_hour < QUIET_HOURS_END
 
 def run_once():
-    """Run a single display update cycle, respecting quiet hours."""
+    """Return whether the cloud accepted the update, or None during quiet hours."""
     if is_quiet_hours():
         logger.info("Quiet hours - pausing updates")
-        return False
-    display_message(get_realtime_display())
-    return True
+        return None
+    return display_message(get_realtime_display())
 
 
 def main(argv=None):
@@ -260,7 +261,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     if args.once:
-        run_once()
+        if run_once() is False:
+            raise SystemExit(1)
         return
 
     logger.info("Starting Vestaboard display service")
@@ -268,7 +270,7 @@ def main(argv=None):
     while True:
         try:
             updated = run_once()
-            time.sleep(UPDATE_INTERVAL if updated else SLEEP_DURATION)
+            time.sleep(SLEEP_DURATION if updated is None else UPDATE_INTERVAL)
         except KeyboardInterrupt:
             logger.info("Shutting down Vestaboard display service")
             break

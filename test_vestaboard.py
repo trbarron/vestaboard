@@ -134,15 +134,32 @@ class TestRunOnce(unittest.TestCase):
     def test_skips_display_during_quiet_hours(self):
         with mock.patch.object(vestaboard, "is_quiet_hours", return_value=True), \
                 mock.patch.object(vestaboard, "display_message") as mock_display:
-            self.assertFalse(vestaboard.run_once())
+            self.assertIsNone(vestaboard.run_once())
+            vestaboard.main(["--once"])
             mock_display.assert_not_called()
 
     def test_displays_message_outside_quiet_hours(self):
         with mock.patch.object(vestaboard, "is_quiet_hours", return_value=False), \
                 mock.patch.object(vestaboard, "get_realtime_display", return_value="hello"), \
-                mock.patch.object(vestaboard, "display_message") as mock_display:
+                mock.patch.object(vestaboard, "display_message", return_value=True) as mock_display:
             self.assertTrue(vestaboard.run_once())
             mock_display.assert_called_once_with("hello")
+
+    def test_once_reports_failed_request_to_systemd(self):
+        with mock.patch.object(vestaboard, "is_quiet_hours", return_value=False), \
+                mock.patch.object(vestaboard, "get_realtime_display", return_value="hello"), \
+                mock.patch.object(vestaboard.requests, "post") as post:
+            post.return_value.raise_for_status.side_effect = vestaboard.requests.HTTPError("409")
+            with self.assertRaises(SystemExit) as error:
+                vestaboard.main(["--once"])
+            self.assertEqual(error.exception.code, 1)
+
+    def test_once_exits_normally_on_cloud_acceptance(self):
+        with mock.patch.object(vestaboard, "is_quiet_hours", return_value=False), \
+                mock.patch.object(vestaboard, "get_realtime_display", return_value="hello"), \
+                mock.patch.object(vestaboard.requests, "post") as post:
+            vestaboard.main(["--once"])
+            post.return_value.raise_for_status.assert_called_once()
 
 
 if __name__ == "__main__":

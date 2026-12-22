@@ -28,7 +28,7 @@ This script updates the Vestaboard every 20 minutes:
 
 4. **Customize Your Display**:
    - Date tracking: Edit your dates, counter label, and format (months/weeks) in `config.py`
-   - Custom API endpoints, update interval, and quiet hours: Edit the constants near the top of `vestaboard.py`
+   - Edit API endpoints and quiet hours in `vestaboard.py`. Change the scheduled interval in `vestaboard.timer`. The Python interval only affects the manual loop.
 
 ## Running Tests
 
@@ -48,7 +48,9 @@ python vestaboard.py --once   # single update cycle
 
 Install `vestaboard.service` and `vestaboard.timer` so systemd runs a single
 update every 20 minutes (`TimeoutStartSec=60` aborts any hung network call) and
-captures logs in `journald`:
+captures logs in `journald`. The timer stays active between runs. The service
+exits successfully after cloud acceptance or a quiet-hours skip. A failed
+submission exits with status 1 and the timer tries again at its next interval.
 
 ```bash
 sudo install -m 644 vestaboard.service vestaboard.timer /etc/systemd/system/
