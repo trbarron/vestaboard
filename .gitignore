@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 *.log
 .vscode/
+mutants/
+.mutation_agent_cache/
+.venv/

@@ -1,0 +1,29 @@
+# Development and testing only. The NUC runs vestaboard.py with requirements.txt.
+[project]
+name = "vestaboard"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = ["requests"]
+
+[dependency-groups]
+dev = ["mutation-agent", "pytest>=8"]
+
+[tool.uv.sources]
+mutation-agent = { git = "https://github.com/trbarron/mutation-agent.git", rev = "2d2e77b3d7a0663034fffcabe5fd4e453488c66a" }
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["test_vestaboard.py"]
+norecursedirs = ["mutants", ".mutation_agent_cache"]
+
+[tool.mutmut]
+source_paths = ["vestaboard.py"]
+pytest_add_cli_args_test_selection = ["test_vestaboard.py"]
+on_dependency_change = "rerun"
+do_not_mutate_patterns = ['^\s*print\(', '^\s*(logger|logging|log)\.\w+\(']
+
+[tool.mutation_agent]
+test_file = "test_vestaboard.py"
+base_branch = "main"
